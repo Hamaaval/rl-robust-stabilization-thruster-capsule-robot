@@ -1,0 +1,130 @@
+# TP37_vol 任务配置（基于 TP37，加入可选电压/LUT 开关）
+name: TP37_vol
+
+physics_engine: ${..physics_engine}
+
+env:
+  # 与 2025-11 前后一批 DR_small / noDR / largeDR 训练 run 对齐的基础环境配置。
+  numEnvs: ${resolve_default:64,${...num_envs}}
+  envSpacing: 0.5
+  episodeLength: 2520
+  enableDebugVis: False
+
+  # 观测/动作维度（obs=11；act=3）
+  numObservations: 11
+  numActions: 3
+
+  # 控制与推力
+  clipActions: 1.0
+  actionLimit: 3.5e-3
+  powerScale: 1.0
+  controlFrequencyInv: 1
+
+  # 物理参数
+  buoyancy: 0.03
+  bgDistance: 0.002
+  gravityForce: 0.00349850*9.81
+  baseLeftThrust: 0.00227340
+  baseRightThrust: 0.00204689
+  maxThrust: 0.0042
+  netDownwardForce: 0.00432029
+
+  # 资产
+  asset:
+    assetFileName: urdf/TP37robot/TP37robot_urdf.urdf
+
+  # 电压/LUT 开关
+  enableVoltageLUT: False
+  enableVoltageObs: False
+  voltObsMode: lr
+  vNom: 2.1
+  voltActionGain: 0.5
+  quantSteps: 100
+
+  # 测试固定 DR（useTestDR/useTestEff=True 时生效）
+  useTestDR: False
+  testFlowX: 0.0
+  testDXMm: 0.0
+  testZMm: 0.0
+  testCOMdz: 0.0
+  useTestEff: False
+  testEtaL: 1.0
+  testEtaR: 1.0
+
+  # Small DR（推进效率 η）与 s_boost（慢升压）
+  effSmallMin: 0.95          # η∈[effSmallMin,1]
+  effDRMode: both_rand
+  sBoostTauSec: 1.0
+  sBoostRateLimit: 0.1
+  sBoostMaxSmall: 1.18
+
+  # COM 倒三角采样（用于 DR_small / DR_large）
+  enableTriangleDXDZ: True
+  dxdzTriangleAngleDeg: 6
+  dxdzDzTopMm: 0.0
+  dxdzDzBotMm: 4.0
+  dxdzDxQuantMm: 0.05
+  dxdzDzQuantMm: 0.10
+
+  # DR 默认状态：small DR（noDR / largeDR 在命令行中覆写）
+  disableFlowDR: False
+  disableCOMDR: False
+  xflowMaxBase: 0.02
+  effSingleProb: 0.5
+
+  # 电压 slew 限幅（default_slew020 时代就有）
+  enableVoltSlewLimit: True
+  voltMaxStep: 0.2
+
+sim:
+  dt: 0.0142857           # 1/70 s
+  substeps: 2
+  up_axis: "z"
+  use_gpu_pipeline: ${eq:${...pipeline},"gpu"}
+  gravity: [0.0, 0.0, -9.81]
+  physx:
+    num_threads: ${....num_threads}
+    solver_type: ${....solver_type}
+    use_gpu: ${contains:"cuda",${....sim_device}}
+    num_position_iterations: 4
+    num_velocity_iterations: 0
+    contact_offset: 0.02
+    rest_offset: 0.0
+    bounce_threshold_velocity: 0.2
+    max_depenetration_velocity: 10.0
+    default_buffer_size_multiplier: 5.0
+    max_gpu_contact_pairs: 8388608
+    num_subscenes: ${....num_subscenes}
+    contact_collection: 0
+
+task:
+  # RL 跟随实验默认关闭 task 级 DR；如需采集 CI 数据，可临时改为 True。
+  randomize: False
+  randomization_params:
+    frequency: 600
+    observations:
+      range: [0, .001]
+      operation: "additive"
+      distribution: "gaussian"
+    actions:
+      range: [0., .001]
+      operation: "additive"
+      distribution: "gaussian"
+    actor_params:
+      TP37_vol:
+        color: True
+        rigid_body_properties:
+          mass:
+            range: [0.8, 1.2]
+            operation: "scaling"
+            distribution: "uniform"
+            setup_only: True
+        dof_properties:
+          damping:
+            range: [0.8, 1.2]
+            operation: "scaling"
+            distribution: "uniform"
+          stiffness:
+            range: [0.8, 1.2]
+            operation: "scaling"
+            distribution: "uniform"
